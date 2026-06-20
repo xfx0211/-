@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>奇遇 - 交互原型</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  :root {
+    --primary: #1A1A2E;
+    --accent: #4A6FA5;
+    --accent-light: #7B9FD4;
+    --warm: #E8A87C;
+    --bg: #F5F3F4;
+    --card: #FFFFFF;
+    --text: #333;
+    --text-light: #888;
+    --shadow: 0 2px 20px rgba(0,0,0,0.08);
+    --radius: 16px;
+    --nav-height: 60px;
+    --status-height: 30px;
+  }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Helvetica Neue', sans-serif; background: #EDEDED; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+  .phone {
+    width: 390px; height: 844px; background: var(--bg); border-radius: 44px;
+    box-shadow: 0 0 0 2px #333, 0 20px 60px rgba(0,0,0,0.3);
+    overflow: hidden; position: relative; display: flex; flex-direction: column;
+  }
+  .status-bar { height: var(--status-height); background: var(--primary); display: flex; align-items: center; justify-content: space-between; padding: 0 24px; color: #fff; font-size: 12px; font-weight: 600; flex-shrink: 0; }
+  .notch { width: 150px; height: 28px; background: #000; border-radius: 0 0 18px 18px; position: absolute; top: 0; left: 50%; transform: translateX(-50%); z-index: 10; }
+  .header { padding: 16px 20px 12px; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }
+  .header h1 { font-size: 22px; font-weight: 700; color: var(--primary); }
+  .header .sub { font-size: 13px; color: var(--text-light); margin-top: 2px; }
+  .header-right { display: flex; gap: 12px; align-items: center; }
+  .icon-btn { width: 36px; height: 36px; border-radius: 50%; background: var(--card); display: flex; align-items: center; justify-content: center; box-shadow: var(--shadow); cursor: pointer; font-size: 16px; border: none; }
+  .screen { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 0 20px 20px; display: none; -webkit-overflow-scrolling: touch; scroll-behavior: smooth; }
+  .screen.active { display: block; }
+  .hide-scrollbar::-webkit-scrollbar { display: none; }
+  .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+  /* ── Bottom Nav ── */
+  .nav { height: var(--nav-height); background: var(--card); display: flex; align-items: center; justify-content: space-around; border-top: 1px solid #E8E8E8; flex-shrink: 0; padding-bottom: 8px; }
+  .nav-item { display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; opacity: 0.4; transition: opacity 0.2s; border: none; background: none; font-family: inherit; }
+  .nav-item.active { opacity: 1; }
+  .nav-item .nav-icon { font-size: 22px; }
+  .nav-item .nav-label { font-size: 10px; color: var(--primary); font-weight: 500; }
+  .nav-item.active .nav-label { color: var(--accent); }
+
+  /* ── Card ── */
+  .card { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; margin-bottom: 16px; cursor: pointer; transition: transform 0.15s; }
+  .card:active { transform: scale(0.98); }
+  .card-img { width: 100%; height: 160px; background: linear-gradient(135deg, var(--accent-light), var(--warm)); display: flex; align-items: center; justify-content: center; color: #fff; font-size: 32px; position: relative; }
+  .card-img .tag { position: absolute; top: 12px; left: 12px; background: rgba(0,0,0,0.5); color: #fff; padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 500; backdrop-filter: blur(4px); }
+  .card-body { padding: 14px 16px 16px; }
+  .card-body h3 { font-size: 16px; font-weight: 600; color: var(--text); margin-bottom: 4px; }
+  .card-body .reason { font-size: 13px; color: var(--accent); margin-bottom: 6px; }
+  .card-body .desc { font-size: 13px; color: var(--text-light); line-height: 1.4; }
+  .card-actions { display: flex; gap: 10px; margin-top: 12px; }
+  .btn-primary { flex: 1; padding: 10px; border-radius: 10px; border: none; background: var(--accent); color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; font-family: inherit; transition: opacity 0.15s; }
+  .btn-primary:active { opacity: 0.8; }
+  .btn-outline { flex: 1; padding: 10px; border-radius: 10px; border: 1.5px solid #DDD; background: transparent; color: var(--text); font-size: 14px; font-weight: 500; cursor: pointer; font-family: inherit; transition: border-color 0.15s; }
+  .btn-outline:active { border-color: var(--accent); }
+
+  /* ── Chat ── */
+  .chat-area { flex: 1; overflow-y: auto; padding: 12px 20px 0; display: flex; flex-direction: column; gap: 12px; }
+  .msg { max-width: 82%; padding: 12px 16px; border-radius: 18px; line-height: 1.5; font-size: 14px; word-break: break-word; }
+  .msg.user { align-self: flex-end; background: var(--accent); color: #fff; border-bottom-right-radius: 4px; }
+  .msg.ai { align-self: flex-start; background: var(--card); color: var(--text); border-bottom-left-radius: 4px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+  .msg.ai .ai-name { font-size: 11px; font-weight: 600; color: var(--accent); margin-bottom: 4px; }
+  .msg.recommend { align-self: flex-start; background: transparent; padding: 0; max-width: 90%; }
+  .msg.recommend .rec-card { background: var(--card); border-radius: 14px; box-shadow: 0 2px 12px rgba(0,0,0,0.08); overflow: hidden; cursor: pointer; }
+  .rec-card .rec-img { height: 100px; background: linear-gradient(135deg, #667eea, #764ba2); display: flex; align-items: center; justify-content: center; color: #fff; font-size: 24px; }
+  .rec-card .rec-body { padding: 10px 14px 14px; }
+  .rec-card .rec-body h4 { font-size: 15px; font-weight: 600; margin-bottom: 3px; }
+  .rec-card .rec-meta { display: flex; gap: 12px; font-size: 12px; color: var(--text-light); margin-bottom: 6px; }
+  .rec-card .rec-match { font-size: 12px; color: var(--accent); font-weight: 500; }
+  .chat-input { display: flex; gap: 8px; padding: 10px 16px; background: var(--card); border-top: 1px solid #EEE; align-items: center; flex-shrink: 0; }
+  .chat-input input { flex: 1; border: none; background: #F0F0F0; border-radius: 20px; padding: 10px 16px; font-size: 14px; font-family: inherit; outline: none; }
+  .chat-input input:focus { background: #E8E8E8; }
+  .chat-input .send-btn { width: 38px; height: 38px; border-radius: 50%; background: var(--accent); color: #fff; border: none; font-size: 16px; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .chat-input .mic-btn { width: 38px; height: 38px; border-radius: 50%; background: #F0F0F0; color: var(--text); border: none; font-size: 16px; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+
+  /* ── Spectrum ── */
+  .spectrum-container { background: var(--primary); border-radius: var(--radius); padding: 24px 20px; margin-bottom: 16px; }
+  .spectrum-gradient { width: 100%; height: 60px; border-radius: 30px; background: linear-gradient(90deg, #ff6b6b, #feca57, #48dbfb, #a29bfe, #fd79a8, #55efc4); margin-bottom: 16px; position: relative; overflow: hidden; }
+  .spectrum-bar { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .spec-item { flex: 1; text-align: center; cursor: pointer; padding: 8px 4px; border-radius: 10px; transition: background 0.2s; }
+  .spec-item:active { background: rgba(255,255,255,0.1); }
+  .spec-item .spec-dot { width: 8px; height: 8px; border-radius: 50%; margin: 0 auto 4px; }
+  .spec-item .spec-label { font-size: 11px; color: rgba(255,255,255,0.8); }
+  .spec-item .spec-status { font-size: 10px; color: rgba(255,255,255,0.5); }
+  .spec-detail { background: var(--card); border-radius: var(--radius); padding: 16px; margin-top: 12px; display: none; }
+  .spec-detail.show { display: block; }
+  .spec-detail h4 { font-size: 15px; font-weight: 600; margin-bottom: 8px; color: var(--primary); }
+  .spec-detail p { font-size: 13px; color: var(--text-light); line-height: 1.5; }
+  .spec-chart { height: 50px; background: linear-gradient(90deg, #E8E8E8 20%, var(--accent-light) 40%, var(--accent) 60%, var(--accent-light) 80%, #E8E8E8 95%); border-radius: 8px; margin: 10px 0; display: flex; align-items: flex-end; padding: 0 4px; gap: 4px; }
+  .spec-chart .bar { flex: 1; background: var(--accent); border-radius: 3px 3px 0 0; min-height: 15px; }
+  .gen-btn { width: 100%; padding: 14px; border-radius: 12px; border: none; background: linear-gradient(135deg, var(--accent), var(--accent-light)); color: #fff; font-size: 15px; font-weight: 600; cursor: pointer; font-family: inherit; margin-top: 16px; transition: opacity 0.15s; }
+  .gen-btn:active { opacity: 0.85; }
+
+  /* ── Recommendation Detail ── */
+  .detail-hero { height: 220px; background: linear-gradient(135deg, #667eea, #764ba2); display: flex; align-items: center; justify-content: center; color: #fff; font-size: 40px; border-radius: 0 0 20px 20px; position: relative; }
+  .detail-hero .back-btn { position: absolute; top: 16px; left: 16px; width: 36px; height: 36px; border-radius: 50%; background: rgba(0,0,0,0.3); color: #fff; border: none; font-size: 16px; cursor: pointer; display: flex; align-items: center; justify-content: center; backdrop-filter: blur(4px); }
+  .detail-body { padding: 20px; }
+  .detail-body h2 { font-size: 22px; font-weight: 700; margin-bottom: 4px; }
+  .detail-tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0 14px; }
+  .detail-tags span { background: #F0F0F0; padding: 4px 12px; border-radius: 20px; font-size: 12px; color: var(--text-light); }
+  .detail-reason { background: #F8F6FF; border-radius: 12px; padding: 14px; margin-bottom: 16px; border-left: 3px solid var(--accent); }
+  .detail-reason .label { font-size: 12px; font-weight: 600; color: var(--accent); margin-bottom: 4px; }
+  .detail-reason p { font-size: 14px; color: var(--text); line-height: 1.5; }
+  .detail-body p { font-size: 14px; color: var(--text-light); line-height: 1.6; }
+  .detail-actions { display: flex; gap: 10px; margin-top: 20px; }
+  .detail-actions .btn-primary, .detail-actions .btn-outline { padding: 14px; font-size: 15px; }
+
+  /* ── Onboarding ── */
+  .onboarding { display: none; flex-direction: column; flex: 1; background: linear-gradient(135deg, var(--primary), #2D2D5E); padding: 60px 30px 40px; }
+  .onboarding.active { display: flex; }
+  .onboarding .logo-area { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; }
+  .onboarding .logo { font-size: 64px; margin-bottom: 16px; }
+  .onboarding h1 { font-size: 36px; font-weight: 800; color: #fff; margin-bottom: 8px; }
+  .onboarding .tagline { font-size: 18px; color: rgba(255,255,255,0.7); margin-bottom: 40px; }
+  .onboarding .onboard-btn { padding: 16px; border-radius: 14px; border: none; background: #fff; color: var(--primary); font-size: 17px; font-weight: 700; cursor: pointer; font-family: inherit; width: 100%; transition: transform 0.15s; }
+  .onboarding .onboard-btn:active { transform: scale(0.97); }
+
+  /* ── Transitions ── */
+  .screen.slide-in { animation: slideIn 0.3s ease; }
+  @keyframes slideIn { from { opacity: 0; transform: translateX(30px); } to { opacity: 1; transform: translateX(0); } }
+  .fade-in { animation: fadeIn 0.3s ease; }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  .typing-dots::after { content: '...'; animation: dots 1.2s steps(3, end) infinite; }
+  @keyframes dots { 0% { content: '.'; } 33% { content: '..'; } 66% { content: '...'; } }
+
+  /* Scrollbar */
+  .screen::-webkit-scrollbar { width: 3px; }
+  .screen::-webkit-scrollbar-thumb { background: #CCC; border-radius: 10px; }
+
+  @media (max-width: 420px) {
+    body { background: var(--bg); align-items: stretch; }
+    .phone { width: 100%; height: 100vh; border-radius: 0; box-shadow: none; }
+    .notch { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="phone" id="app">
+  <div class="status-bar">
+    <span>9:41</span>
+    <span style="display:flex;gap:4px;align-items:center;">
+      <span>●●●●●</span>
+      <span>🔋</span>
+    </span>
+  </div>
+  <div class="notch"></div>
+
+  <!-- ═══ Onboarding ═══ -->
+  <div class="onboarding active" id="onboarding">
+    <div class="logo-area">
+      <div class="logo">✦</div>
+      <h1>奇遇</h1>
+      <p class="tagline">让每一次打开，<br>都是一场意料之外的相遇</p>
+    </div>
+    <button class="onboard-btn" onclick="startApp()">✨ 开启我的奇遇</button>
+  </div>
+
+  <!-- ═══ Screen: Home ═══ -->
+  <div class="screen active" id="screen-home">
+    <div class="header">
+      <div>
+        <div style="display:flex;align-items:baseline;gap:8px;">
+          <h1>奇遇</h1>
+          <span style="font-size:13px;color:var(--text-light);font-weight:400;">周六</span>
+        </div>
+        <div class="sub">☀️ 26°C &nbsp;·&nbsp; 适合出门探索</div>
+      </div>
+      <div class="header-right">
+        <button class="icon-btn">🔔</button>
+        <button class="icon-btn">👤</button>
+      </div>
+    </div>
+    <div class="hide-scrollbar" style="flex:1;overflow-y:auto;padding:0 20px 8px;">
+      <div style="font-size:13px;color:var(--text-light);margin-bottom:10px;font-weight:500;">今日奇遇推荐 · 剩余 2 次</div>
+      <div class="card" onclick="showDetail()">
+        <div class="card-img" style="background:linear-gradient(135deg,#667eea,#764ba2);">
+          🎵
+          <span class="tag">推荐 · 高匹配</span>
+        </div>
+        <div class="card-body">
+          <div class="reason">🎯 因为你最近开始对声音艺术感兴趣</div>
+          <h3>城市自然声音漫步</h3>
+          <div class="desc">戴上耳机，在城市公园里用耳朵重新发现自然——一场沉浸式的声音漫步体验。</div>
+          <div class="card-actions">
+            <button class="btn-primary" onclick="event.stopPropagation();showDetail()">去看看</button>
+            <button class="btn-outline" onclick="event.stopPropagation();skipCard(this)">换一个</button>
+          </div>
+        </div>
+      </div>
+      <div class="card" onclick="showDetail()" style="opacity:0.85;">
+        <div class="card-img" style="background:linear-gradient(135deg,#f093fb,#f5576c);height:110px;">
+          🎨
+          <span class="tag">你可能也会喜欢</span>
+        </div>
+        <div class="card-body">
+          <div class="reason">💡 你的光谱显示：艺术 x 社交</div>
+          <h3>周末零基础陶艺工坊</h3>
+          <div class="desc">和 6-8 个人一起，用手感受泥土的温度。</div>
+          <div class="card-actions">
+            <button class="btn-primary" onclick="event.stopPropagation();showDetail()">去看看</button>
+            <button class="btn-outline" onclick="event.stopPropagation();skipCard(this)">换一个</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ Screen: Chat ═══ -->
+  <div class="screen" id="screen-chat">
+    <div class="header" style="border-bottom:1px solid #EEE;padding-bottom:12px;margin-bottom:0;">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <div style="width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent-light));display:flex;align-items:center;justify-content:center;color:#fff;font-size:16px;">✦</div>
+        <div>
+          <div style="font-size:15px;font-weight:600;">奇遇 · AI 灵感对话</div>
+          <div style="font-size:11px;color:var(--text-light);">在线 · 已了解你的兴趣光谱</div>
+        </div>
+      </div>
+    </div>
+    <div class="chat-area hide-scrollbar" id="chat-area">
+      <div class="msg ai fade-in">
+        <div class="ai-name">✦ 奇遇</div>
+        你好呀！我是奇遇 👋<br>
+        跟我说说，你最近有什么想探索的吗？——哪怕是模糊的想法也行 😊
+      </div>
+    </div>
+    <div class="chat-input">
+      <button class="mic-btn" onclick="addMicMsg()">🎤</button>
+      <input type="text" id="chatInput" placeholder="说说你的想法……" onkeydown="if(event.key==='Enter')sendMsg()">
+      <button class="send-btn" onclick="sendMsg()">➤</button>
+    </div>
+  </div>
+
+  <!-- ═══ Screen: Spectrum ═══ -->
+  <div class="screen" id="screen-spectrum">
+    <div class="header">
+      <h1>我的光谱</h1>
+      <div class="header-right">
+        <button class="icon-btn">📊</button>
+        <button class="icon-btn" onclick="alert('光谱已保存为图片 ✨')">📤</button>
+      </div>
+    </div>
+    <div class="hide-scrollbar" style="flex:1;overflow-y:auto;padding:0 20px 8px;">
+      <div class="spectrum-container">
+        <div class="spectrum-gradient"></div>
+        <div class="spectrum-bar">
+          <div class="spec-item" onclick="showSpecDetail('art')">
+            <div class="spec-dot" style="background:#ff6b6b;"></div>
+            <div class="spec-label">艺术</div>
+            <div class="spec-status">增长中 ↑</div>
+          </div>
+          <div class="spec-item" onclick="showSpecDetail('outdoor')">
+            <div class="spec-dot" style="background:#feca57;"></div>
+            <div class="spec-label">户外</div>
+            <div class="spec-status">活跃</div>
+          </div>
+          <div class="spec-item" onclick="showSpecDetail('tech')">
+            <div class="spec-dot" style="background:#48dbfb;"></div>
+            <div class="spec-label">科技</div>
+            <div class="spec-status">稳定</div>
+          </div>
+          <div class="spec-item" onclick="showSpecDetail('food')">
+            <div class="spec-dot" style="background:#a29bfe;"></div>
+            <div class="spec-label">美食</div>
+            <div class="spec-status">新发现 ✨</div>
+          </div>
+          <div class="spec-item" onclick="showSpecDetail('music')">
+            <div class="spec-dot" style="background:#fd79a8;"></div>
+            <div class="spec-label">音乐</div>
+            <div class="spec-status">平稳</div>
+          </div>
+          <div class="spec-item" onclick="showSpecDetail('social')">
+            <div class="spec-dot" style="background:#55efc4;"></div>
+            <div class="spec-label">社交</div>
+            <div class="spec-status">渐暖</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="spec-detail show" id="spec-detail-art">
+        <h4>🎨 艺术 · 增长中</h4>
+        <div class="spec-chart">
+          <div class="bar" style="height:20px;"></div>
+          <div class="bar" style="height:30px;"></div>
+          <div class="bar" style="height:45px;"></div>
+          <div class="bar" style="height:55px;"></div>
+          <div class="bar" style="height:70px;"></div>
+          <div class="bar" style="height:85px;"></div>
+          <div class="bar" style="height:90px;"></div>
+        </div>
+        <p>过去一周你对当代艺术的兴趣明显上升。发现了 3 位新锐艺术家，浏览了 2 个线上展览。你的艺术感知力正在觉醒 ✨</p>
+        <p style="margin-top:6px;color:var(--accent);font-weight:500;">→ 推荐：周末去 798 看新展</p>
+      </div>
+      <div class="spec-detail" id="spec-detail-outdoor">
+        <h4>🏔️ 户外 · 活跃</h4><p>你一直保持稳定的户外探索习惯。城市徒步和公园漫步是你的舒适区。本周推荐尝试一次轻度城市骑行。</p>
+      </div>
+      <div class="spec-detail" id="spec-detail-tech">
+        <h4>💻 科技 · 稳定</h4><p>对科技资讯保持稳定关注，偏好 AI 和产品设计相关内容。建议拓展到硬件或生物科技领域试试。</p>
+      </div>
+      <div class="spec-detail" id="spec-detail-food">
+        <h4>🍜 美食 · 新发现 ✨</h4><p>你对美食的兴趣正在萌芽！上周浏览了几家创意料理的内容。推荐尝试一次自己动手的料理体验。</p>
+      </div>
+      <div class="spec-detail" id="spec-detail-music">
+        <h4>🎵 音乐 · 平稳</h4><p>音乐品味广泛，从古典到电子都有涉猎。最近有 2 首新歌进入了你的收藏列表。</p>
+      </div>
+      <div class="spec-detail" id="spec-detail-social">
+        <h4>👥 社交 · 渐暖</h4><p>你最近对小型社交活动表现出兴趣，特别是兴趣小组类而非大型派对。推荐参加一场读书分享会。</p>
+      </div>
+      <button class="gen-btn" onclick="switchScreen('screen-chat')">✨ 生成一次奇遇</button>
+    </div>
+  </div>
+
+  <!-- ═══ Screen: Profile ═══ -->
+  <div class="screen" id="screen-profile">
+    <div class="header">
+      <h1>我的</h1>
+    </div>
+    <div style="padding:0 20px;display:flex;flex-direction:column;gap:10px;">
+      <div style="display:flex;align-items:center;gap:14px;padding:16px;background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);">
+        <div style="width:52px;height:52px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent-light));display:flex;align-items:center;justify-content:center;color:#fff;font-size:24px;">😊</div>
+        <div><div style="font-weight:600;font-size:16px;">探索者</div><div style="font-size:13px;color:var(--text-light);">兴趣光谱已生长 6 天</div></div>
+      </div>
+      <div style="background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden;">
+        <div style="display:flex;justify-content:space-between;padding:14px 16px;border-bottom:1px solid #F0F0F0;cursor:pointer;"><span>📋 我的奇遇清单</span><span style="color:var(--text-light);">3 个计划</span></div>
+        <div style="display:flex;justify-content:space-between;padding:14px 16px;border-bottom:1px solid #F0F0F0;cursor:pointer;"><span>🏆 已完成奇遇</span><span style="color:var(--text-light);">7 次</span></div>
+        <div style="display:flex;justify-content:space-between;padding:14px 16px;border-bottom:1px solid #F0F0F0;cursor:pointer;"><span>🎯 兴趣探索设置</span><span style="color:var(--text-light);">偏好探索→</span></div>
+        <div style="display:flex;justify-content:space-between;padding:14px 16px;cursor:pointer;"><span>⏰ 奇遇提醒</span><span style="color:var(--text-light);">已开启</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ Detail Overlay ═══ -->
+  <div id="detail-overlay" style="display:none;position:absolute;top:0;left:0;right:0;bottom:0;background:var(--bg);z-index:50;flex-direction:column;border-radius:inherit;">
+    <div style="flex:1;overflow-y:auto;">
+      <div class="detail-hero">
+        🎵
+        <button class="back-btn" onclick="closeDetail()">✕</button>
+        <div style="position:absolute;bottom:16px;left:20px;color:#fff;font-size:20px;font-weight:700;">城市自然声音漫步</div>
+      </div>
+      <div class="detail-body">
+        <h2></h2>
+        <div class="detail-tags">
+          <span>🎧 沉浸式</span>
+          <span>📍 东城公园</span>
+          <span>⏱ 1.5 小时</span>
+          <span>💰 免费</span>
+        </div>
+        <div class="detail-reason">
+          <div class="label">🎯 为什么推荐给你</div>
+          <p>你的兴趣光谱显示你最近对 <strong>声音艺术</strong> 表现出明显兴趣，同时在 <strong>户外</strong> 维度保持活跃。这个活动正好是艺术 × 户外的完美交叉点——你大概率会爱上它。</p>
+        </div>
+        <p>这是一场独特的城市感官实验。戴上我们提供的耳机，在专业声音向导的带领下，用耳朵重新发现你熟悉的城市公园——风声、树叶摩擦声、远处的城市噪音，在精心编排下变成一首属于当下时刻的交响诗。</p>
+        <p style="margin-top:10px;">活动结束后还有 30 分钟的交流分享时间，你可以和其他参与者聊聊各自听到的声音故事。</p>
+        <div class="detail-actions">
+          <button class="btn-primary" onclick="alert('🎉 已加入计划！周六下午见~')">📅 加入计划</button>
+          <button class="btn-outline" onclick="alert('已收藏到奇遇清单 💫')">💾 收藏</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ Bottom Navigation ═══ -->
+  <div class="nav" id="bottom-nav">
+    <button class="nav-item active" data-screen="screen-home" onclick="switchScreen('screen-home')">
+      <span class="nav-icon">🏠</span>
+      <span class="nav-label">首页</span>
+    </button>
+    <button class="nav-item" data-screen="screen-chat" onclick="switchScreen('screen-chat')">
+      <span class="nav-icon">💬</span>
+      <span class="nav-label">奇遇对话</span>
+    </button>
+    <button class="nav-item" data-screen="screen-spectrum" onclick="switchScreen('screen-spectrum')">
+      <span class="nav-icon">🌈</span>
+      <span class="nav-label">我的光谱</span>
+    </button>
+    <button class="nav-item" data-screen="screen-profile" onclick="switchScreen('screen-profile')">
+      <span class="nav-icon">👤</span>
+      <span class="nav-label">个人中心</span>
+    </button>
+  </div>
+</div>
+
+<script>
+let chatStep = 0;
+let specVisible = 'art';
+let isFirstChat = true;
+
+function startApp() {
+  document.getElementById('onboarding').classList.remove('active');
+  document.getElementById('screen-home').classList.add('active');
+  document.getElementById('bottom-nav').style.display = 'flex';
+}
+
+function switchScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  document.getElementById(id).classList.add('slide-in');
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.querySelector(`.nav-item[data-screen="${id}"]`).classList.add('active');
+  if (id === 'screen-chat' && isFirstChat) {
+    isFirstChat = false;
+    setTimeout(() => aiReply('感觉到了！这周末你有什么时间限制吗？比如周六白天还是周日全天有空？'), 800);
+  }
+}
+
+function sendMsg() {
+  const input = document.getElementById('chatInput');
+  const text = input.value.trim();
+  if (!text) return;
+  addMsg(text, 'user');
+  input.value = '';
+  setTimeout(() => aiReply(getAiResponse(text)), 600 + Math.random() * 600);
+}
+
+function addMsg(text, type) {
+  const chat = document.getElementById('chat-area');
+  const div = document.createElement('div');
+  div.className = 'msg ' + type + ' fade-in';
+  if (type === 'ai') {
+    div.innerHTML = '<div class="ai-name">✦ 奇遇</div>' + text;
+  } else {
+    div.textContent = text;
+  }
+  chat.appendChild(div);
+  chat.scrollTop = chat.scrollHeight;
+}
+
+function addMicMsg() {
+  addMsg('（语音输入）周末想出去走走', 'user');
+  setTimeout(() => aiReply('感觉到了！我也觉得该出去透透气！这周末你有什么时间限制吗？比如周六白天还是周日全天有空？'), 700);
+}
+
+function aiReply(text) {
+  addMsg(text, 'ai');
+  chatStep++;
+  if (chatStep === 2) {
+    setTimeout(() => {
+      const chat = document.getElementById('chat-area');
+      const rec = document.createElement('div');
+      rec.className = 'msg recommend fade-in';
+      rec.innerHTML = `<div class="rec-card" onclick="showDetail()">
+        <div class="rec-img">🎵</div>
+        <div class="rec-body">
+          <h4>城市自然声音漫步</h4>
+          <div class="rec-meta"><span>⏱ 1.5h</span><span>📍 东城公园</span></div>
+          <div class="rec-match">✨ 兴趣匹配度 92% · 艺术 × 户外</div>
+        </div>
+      </div>`;
+      chat.appendChild(rec);
+      chat.scrollTop = chat.scrollHeight;
+    }, 800);
+  }
+}
+
+function getAiResponse(text) {
+  const r = [
+    '嗯嗯，我明白了！你最近对艺术类的活动挺感兴趣的对吧？我看到你的光谱里艺术维度正在增长 🔥',
+    '好嘞！我看看你的兴趣光谱……你最近对艺术和户外都挺感兴趣的，我发现一个不错的推荐！',
+    '明白了！周日下午有空对吧？我这边有几个很适合你的选项，让我先筛一遍……',
+  ];
+  return r[Math.floor(Math.random() * r.length)];
+}
+
+function showDetail() {
+  document.getElementById('detail-overlay').style.display = 'flex';
+}
+
+function closeDetail() {
+  document.getElementById('detail-overlay').style.display = 'none';
+}
+
+function showSpecDetail(id) {
+  document.querySelectorAll('.spec-detail').forEach(d => d.classList.remove('show'));
+  document.getElementById('spec-detail-' + id).classList.add('show');
+  specVisible = id;
+}
+
+function skipCard(btn) {
+  const card = btn.closest('.card');
+  card.style.opacity = '0.3';
+  card.style.transform = 'scale(0.95)';
+  setTimeout(() => {
+    card.style.transition = 'all 0.3s';
+    card.style.opacity = '0';
+    card.style.transform = 'translateX(50px) scale(0.9)';
+    setTimeout(() => { card.style.display = 'none'; }, 300);
+  }, 100);
+}
+
+// Initial: show nav only after onboarding
+document.getElementById('bottom-nav').style.display = 'none';
+</script>
+
+</body>
+</html>
